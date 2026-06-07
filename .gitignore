@@ -1,0 +1,16 @@
+node_modules/
+__pycache__/
+*.pyc
+.env
+*.pem
+*.key
+terraform.tfstate
+terraform.tfstate.backup
+.terraform/
+terraform.tfvars
+.venv/
+dist/
+build/
+*.user
+bin/
+obj/

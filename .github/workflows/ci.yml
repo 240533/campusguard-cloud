@@ -1,0 +1,116 @@
+name: CampusGuard CI
+
+on:
+  push:
+    branches: [ main, feature/* ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-python:
+    name: Test Python Worker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          cd worker-python
+          pip install -r requirements.txt
+      - name: Run tests
+        run: |
+          cd worker-python
+          python tests/test_worker.py
+
+  test-node:
+    name: Test Alert Service
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: |
+          cd alert-service
+          npm install
+      - name: Run tests
+        run: |
+          cd alert-service
+          npm test
+
+  test-dotnet:
+    name: Test .NET Backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build backend
+        run: |
+          cd backend-dotnet/src
+          dotnet build
+
+  lint-frontend:
+    name: Lint Frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: |
+          cd frontend-js
+          npm install
+      - name: Build frontend
+        run: |
+          cd frontend-js
+          npm run build
+
+  build-and-push:
+    name: Build and Push Docker Images
+    runs-on: ubuntu-latest
+    needs: [test-python, test-node, test-dotnet, lint-frontend]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Build and push backend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend-dotnet
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/campusguard-backend:latest
+      - name: Build and push worker
+        uses: docker/build-push-action@v5
+        with:
+          context: ./worker-python
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/campusguard-worker:latest
+      - name: Build and push alert-service
+        uses: docker/build-push-action@v5
+        with:
+          context: ./alert-service
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/campusguard-alert:latest
+      - name: Build and push frontend
+        uses: docker/build-push-action@v5
+        with:
+          context: ./frontend-js
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/campusguard-frontend:latest
+      - name: Notify Jenkins
+        run: |
+          echo "CI complete. Jenkins will auto-deploy."

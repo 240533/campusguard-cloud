@@ -1,0 +1,41 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./backend-dotnet
+    ports:
+      - "5000:5000"
+    networks:
+      - campus-net
+    restart: always
+
+  alert-service:
+    build: ./alert-service
+    ports:
+      - "6001:6001"
+    networks:
+      - campus-net
+    restart: always
+
+  worker:
+    build: ./worker-python
+    environment:
+      - API_URL=http://backend:5000/api
+      - NOTIFY_URL=http://alert-service:6001
+    depends_on:
+      - backend
+      - alert-service
+    networks:
+      - campus-net
+    restart: on-failure
+
+  frontend:
+    build: ./frontend-js
+    ports:
+      - "3000:80"
+    networks:
+      - campus-net
+    restart: always
+
+networks:
+  campus-net:
